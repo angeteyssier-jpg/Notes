@@ -776,11 +776,11 @@
                 item.className = 'cat-list-item';
                 let actionsHtml = '';
                 if (!isDefault) {
-                    actionsHtml = `<div class="cat-actions"><button class="btn-edit-cat" onclick="editCategory($${cat.id})">Modif.</button><button class="btn-del-cat" onclick="deleteCategory($${cat.id})">Suppr.</button></div>`;
+                    actionsHtml = `<div class="cat-actions"><button class="btn-edit-cat" onclick="editCategory(${cat.id})">Modif.</button><button class="btn-del-cat" onclick="deleteCategory(${cat.id})">Suppr.</button></div>`;
                 } else {
                     actionsHtml = `<span style="font-size:11px; color:#8E8E93; font-style:italic;">Système</span>`;
                 }
-                item.innerHTML = `<div class="cat-name">$${cat.name}</div>$${actionsHtml}`;
+                item.innerHTML = `<div class="cat-name">${cat.name}</div>${actionsHtml}`;
                 container.appendChild(item);
             });
         }
