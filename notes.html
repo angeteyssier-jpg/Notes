@@ -55,9 +55,15 @@
             display: flex; align-items: center; justify-content: center;
         }
         
+        .search-wrapper { position: relative; display: flex; align-items: center; }
         #search-bar {
-            width: 100%; padding: 6px 10px; border-radius: 6px; border: 1px solid #C6C6C8;
+            width: 100%; padding: 6px 32px 6px 10px; border-radius: 6px; border: 1px solid #C6C6C8;
             background-color: #E3E3E8; font-size: 14px; box-sizing: border-box; outline: none;
+        }
+        .search-clear {
+            position: absolute; right: 4px; width: 24px; height: 24px; border: none; border-radius: 50%;
+            background-color: #AEAEB2; color: white; font-size: 12px; cursor: pointer;
+            display: none; align-items: center; justify-content: center; padding: 0; line-height: 1;
         }
 
         #notes-list { flex: 1; overflow-y: auto; padding: 8px; padding-bottom: 80px; }
@@ -119,6 +125,29 @@
         }
         .btn-change-pass.visible { display: block; }
 
+        /* Recherche dans la note ouverte */
+        .detail-top { position: sticky; top: 0; z-index: 5; flex-shrink: 0; }
+        .detail-top .view-header { position: static; }
+        .header-right { display: flex; align-items: center; gap: 2px; }
+        .detail-search-row {
+            display: none; align-items: center; gap: 6px; padding: 6px 10px;
+            background-color: var(--card-bg); border-bottom: 1px solid #C6C6C8;
+        }
+        .detail-search-row.visible { display: flex; }
+        .detail-search-row input {
+            flex: 1; min-width: 0; padding: 6px 10px; border-radius: 6px; border: 1px solid #C6C6C8;
+            background-color: #E3E3E8; font-size: 14px; outline: none; box-sizing: border-box;
+        }
+        .detail-search-count { font-size: 12px; color: var(--text-sec); min-width: 38px; text-align: center; white-space: nowrap; }
+        .detail-search-count.none { color: var(--danger); }
+        .detail-search-row button {
+            background: none; border: 1px solid #C6C6C8; border-radius: 6px; padding: 4px 9px;
+            font-size: 13px; cursor: pointer; color: var(--primary); flex-shrink: 0;
+        }
+        .detail-search-row button:disabled { opacity: 0.35; cursor: default; }
+        mark.hl { background-color: #FFE58F; color: inherit; border-radius: 2px; padding: 0; }
+        mark.hl.current { background-color: var(--warning); color: white; }
+
         /* Formulaire & Catégories */
         .form-group { margin-bottom: 12px; }
         .form-label { display: block; font-weight: 600; margin-bottom: 6px; color: var(--text-sec); font-size: 12px; text-transform: uppercase; }
@@ -136,19 +165,23 @@
         .checkbox-group input { width: 18px; height: 18px; accent-color: var(--warning); }
         .checkbox-group label { font-size: 15px; font-weight: 500; color: var(--text); margin: 0; cursor: pointer; }
         
-        .secure-input-group { display: none; margin-top: 8px; padding: 12px; background-color: #FFF3CD; border: 1px solid #FFEEBA; border-radius: 8px; }
+        .secure-input-group { display: none; margin-bottom: 10px; padding: 10px 12px; background-color: #FFF3CD; border: 1px solid #FFEEBA; border-radius: 8px; }
         .secure-input-group.visible { display: block; }
-        
+
         .form-input, .form-textarea, .form-select {
             width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #C6C6C8;
             background-color: var(--card-bg); font-size: 15px; font-family: inherit; box-sizing: border-box; color: #000;
         }
+        .input-wrapper .form-input { padding-right: 40px; }
         .form-textarea { min-height: 250px; resize: vertical; }
-        
-        .btn-save {
-            background-color: var(--primary); color: white; width: 100%; padding: 14px; border: none;
-            border-radius: 10px; font-size: 16px; font-weight: 700; cursor: pointer; margin-top: 15px; margin-bottom: 30px;
-        }
+
+        /* Formulaire compact : la zone de texte prend toute la place restante */
+        .form-row { display: flex; gap: 8px; }
+        .form-row > * { flex: 1; min-width: 0; }
+        .form-row .checkbox-group { padding: 8px 10px; margin-bottom: 10px; }
+        .form-row .form-group { margin-bottom: 10px; }
+        .form-group.grow { flex: 1; display: flex; flex-direction: column; margin-bottom: 0; }
+        .form-group.grow .form-textarea { flex: 1; resize: none; }
 
         /* Gestion Catégories */
         .cat-list-item {
@@ -213,7 +246,10 @@
                     <button class="backup-btn restore" onclick="triggerImport()" title="Restaurer">📂</button>
                 </div>
             </div>
-            <input type="text" id="search-bar" placeholder="Rechercher...">
+            <div class="search-wrapper">
+                <input type="text" id="search-bar" placeholder="Rechercher...">
+                <button type="button" id="search-clear" class="search-clear" onclick="clearSearch()" title="Effacer la recherche">✕</button>
+            </div>
         </header>
         <div id="notes-list"></div>
         <button class="fab" onclick="openForm()">+</button>
@@ -221,9 +257,21 @@
 
     <!-- VUE DÉTAIL -->
     <div id="detail-view" class="full-screen-view">
-        <div class="view-header">
-            <button class="back-btn" onclick="closeView('detail-view')">← Retour</button>
-            <button class="action-header-btn" onclick="startEditProcess()">Modifier</button>
+        <div class="detail-top">
+            <div class="view-header">
+                <button class="back-btn" onclick="closeView('detail-view')">← Retour</button>
+                <div class="header-right">
+                    <button class="action-header-btn" onclick="toggleDetailSearch()" title="Rechercher dans la note">🔍</button>
+                    <button class="action-header-btn" onclick="startEditProcess()">Modifier</button>
+                </div>
+            </div>
+            <div id="detail-search-row" class="detail-search-row">
+                <input type="text" id="detail-search" placeholder="Rechercher dans la note...">
+                <span id="detail-search-count" class="detail-search-count"></span>
+                <button type="button" id="ds-prev" onclick="gotoDetailMatch(-1)" title="Précédent">▲</button>
+                <button type="button" id="ds-next" onclick="gotoDetailMatch(1)" title="Suivant">▼</button>
+                <button type="button" onclick="closeDetailSearch()" title="Fermer la recherche">✕</button>
+            </div>
         </div>
         <div class="view-content">
             <div class="detail-header-row">
@@ -248,41 +296,55 @@
         <div class="view-header">
             <button class="back-btn" onclick="closeView('form-view')">Annuler</button>
             <h2 style="margin:0; font-size:17px;" id="form-title-text">Nouvelle Note</h2>
-            <div style="width:50px;"></div>
+            <button class="action-header-btn" id="btn-save" onclick="saveNote()">Enregistrer</button>
         </div>
         <div class="view-content">
             <input type="hidden" id="f-id">
-            <div class="form-group">
-                <label class="form-label">Titre</label>
-                <input type="text" id="f-title" class="form-input" placeholder="Ex: Idée de projet">
+            <div class="form-row">
+                <div class="form-group" style="flex: 3;">
+                    <label class="form-label">Titre</label>
+                    <input type="text" id="f-title" class="form-input" placeholder="Ex: Idée de projet">
+                </div>
+                <div class="form-group" style="flex: 2;">
+                    <label class="form-label">Catégorie</label>
+                    <select id="f-cat" class="form-select"></select>
+                </div>
             </div>
-            <div class="form-group">
-                <label class="form-label">Catégorie</label>
-                <select id="f-cat" class="form-select"></select>
-            </div>
-            <div class="checkbox-group">
-                <input type="checkbox" id="f-fav">
-                <label for="f-fav">Favori ★</label>
-            </div>
-            <div class="checkbox-group" style="border-color: var(--warning); background-color: #FFFBF0;">
-                <input type="checkbox" id="f-secure" onchange="toggleSecureInput()">
-                <label for="f-secure">Note Sécurisée 🔒</label>
+            <div class="form-row">
+                <div class="checkbox-group">
+                    <input type="checkbox" id="f-fav">
+                    <label for="f-fav">Favori ★</label>
+                </div>
+                <div class="checkbox-group" style="border-color: var(--warning); background-color: #FFFBF0;">
+                    <input type="checkbox" id="f-secure" onchange="toggleSecureInput()">
+                    <label for="f-secure">Sécurisée 🔒</label>
+                </div>
             </div>
             <div id="secure-password-container" class="secure-input-group">
-                <label class="form-label" style="color: #856404;">Mot de passe</label>
-                <div class="input-wrapper">
-                    <input type="password" id="f-secure-pass" class="form-input" placeholder="Entrez un mot de passe fort">
-                    <button type="button" class="toggle-pass-btn" onclick="toggleVisibility('f-secure-pass')">👁️</button>
+                <!-- Nouvelle note sécurisée (ou note normale qu'on sécurise) : mot de passe + confirmation -->
+                <div id="secure-new-pass-block">
+                    <label class="form-label" style="color: #856404;">Mot de passe</label>
+                    <div class="input-wrapper">
+                        <input type="password" id="f-secure-pass" class="form-input" placeholder="Entrez un mot de passe fort">
+                        <button type="button" class="toggle-pass-btn" onclick="toggleVisibility('f-secure-pass')">👁️</button>
+                    </div>
+                    <div class="input-wrapper" style="margin-top: 6px;">
+                        <input type="password" id="f-secure-pass2" class="form-input" placeholder="Confirmez le mot de passe">
+                        <button type="button" class="toggle-pass-btn" onclick="toggleVisibility('f-secure-pass2')">👁️</button>
+                    </div>
+                    <div style="font-size: 11px; color: #856404; margin-top: 4px;">
+                        ⚠️ Perte = Données perdues à jamais.
+                    </div>
                 </div>
-                <div style="font-size: 11px; color: #856404; margin-top: 4px;">
-                    ⚠️ Perte = Données perdues à jamais.
+                <!-- Modification d'une note déjà sécurisée et déverrouillée : on garde son mot de passe -->
+                <div id="secure-keep-pass-block" style="font-size: 12px; color: #856404;">
+                    🔒 Le mot de passe actuel est conservé. Pour le changer : bouton 🔑 sur la note.
                 </div>
             </div>
-            <div class="form-group">
+            <div class="form-group grow">
                 <label class="form-label">Texte libre</label>
                 <textarea id="f-info" class="form-textarea" placeholder="Écrivez votre note ici..."></textarea>
             </div>
-            <button class="btn-save" onclick="saveNote()">Enregistrer</button>
         </div>
     </div>
 
@@ -351,11 +413,24 @@
         let categories = [];
         const DEFAULT_CAT_NAME = "Aucune catégorie";
         let currentId = null;
-        let pendingNoteId = null; 
+        let pendingNoteId = null;
         let decryptedContentCache = null;
+        let currentPassword = null;    // mot de passe qui a servi à ouvrir la note sécurisée affichée (en mémoire seulement)
+        let keepPasswordMode = false;  // true = on modifie une note sécurisée déverrouillée : on garde son mot de passe
+        let isSaving = false;          // évite les doubles enregistrements (double appui)
+
+        // Recherche dans la note ouverte
+        let detailText = null;         // contenu réel affiché dans la vue détail (null = message d'attente)
+        let detailPlaceholder = '';
+        let detailMarks = [];
+        let detailMatchIdx = -1;
 
         const STORAGE_NOTES = 'myNotesData_v2';
         const STORAGE_CATS = 'myNotesCats_v1';
+        // Identité de l'appli dans les sauvegardes (Notes et Notes Tél sont volontairement séparées)
+        const APP_ID = 'MesNotesSecure';
+        const BACKUP_PREFIX = 'mes_notes_secure_';
+        const OTHER_APP_NAME = 'Notes Tél';
 
         // --- CRYPTO FUNCTIONS ---
         const ALGO = 'AES-GCM';
@@ -384,7 +459,18 @@
             buffer.set(salt, 0);
             buffer.set(iv, 16);
             buffer.set(new Uint8Array(encrypted), 28);
-            return btoa(String.fromCharCode(...buffer));
+            return bytesToBase64(buffer);
+        }
+
+        // Conversion par morceaux : String.fromCharCode(...buffer) plante sur les longues notes
+        // (Safari/iPhone limite le nombre d'arguments à ~65 000). Format de sortie identique.
+        function bytesToBase64(bytes) {
+            let binary = '';
+            const CHUNK = 0x8000;
+            for (let i = 0; i < bytes.length; i += CHUNK) {
+                binary += String.fromCharCode.apply(null, bytes.subarray(i, i + CHUNK));
+            }
+            return btoa(binary);
         }
 
         async function decryptContent(base64Data, password) {
@@ -419,6 +505,150 @@
             toggleVisibility(inputId);
         }
 
+        // Minuscules + sans accents (même règle pour la liste et pour la recherche dans une note)
+        function normalizeForSearch(s) {
+            return (s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
+        }
+
+        // --- RECHERCHE DE LA LISTE : bouton ✕ ---
+        function updateSearchClear() {
+            const hasText = document.getElementById('search-bar').value !== '';
+            document.getElementById('search-clear').style.display = hasText ? 'flex' : 'none';
+        }
+
+        function clearSearch() {
+            document.getElementById('search-bar').value = '';
+            updateSearchClear();
+            renderList();
+        }
+
+        // --- RECHERCHE DANS LA NOTE OUVERTE ---
+        // Renvoie les positions [début, fin] des occurrences dans le texte d'origine,
+        // sans tenir compte des majuscules ni des accents.
+        function findMatches(text, query) {
+            const q = normalizeForSearch(query).trim();
+            if (!q || !text) return [];
+            let norm = '';
+            const starts = [], ends = [];
+            let pos = 0;
+            for (const ch of text) {
+                const n = normalizeForSearch(ch);
+                for (let k = 0; k < n.length; k++) { starts.push(pos); ends.push(pos + ch.length); }
+                norm += n;
+                pos += ch.length;
+            }
+            const result = [];
+            let lastEnd = 0;
+            let i = norm.indexOf(q);
+            while (i !== -1) {
+                const s = starts[i];
+                let e = ends[i + q.length - 1];
+                while (e < text.length && /[̀-ͯ]/.test(text[e])) e++; // accents saisis séparément
+                if (s >= lastEnd) { result.push([s, e]); lastEnd = e; }
+                i = norm.indexOf(q, i + q.length);
+            }
+            return result;
+        }
+
+        function isDetailSearchOpen() {
+            return document.getElementById('detail-search-row').classList.contains('visible');
+        }
+
+        function renderDetailContent(scrollToCurrent) {
+            const box = document.getElementById('d-info');
+            box.textContent = '';
+            detailMarks = [];
+            detailMatchIdx = -1;
+
+            if (detailText === null || detailText === '') {
+                box.textContent = detailPlaceholder;
+                updateDetailCount();
+                return;
+            }
+
+            const query = isDetailSearchOpen() ? document.getElementById('detail-search').value : '';
+            const matches = findMatches(detailText, query);
+            if (matches.length === 0) {
+                box.textContent = detailText;
+                updateDetailCount();
+                return;
+            }
+
+            // Construction avec des nœuds texte (jamais d'innerHTML avec le contenu de la note)
+            const frag = document.createDocumentFragment();
+            let last = 0;
+            matches.forEach(([s, e]) => {
+                if (s > last) frag.appendChild(document.createTextNode(detailText.slice(last, s)));
+                const mark = document.createElement('mark');
+                mark.className = 'hl';
+                mark.textContent = detailText.slice(s, e);
+                frag.appendChild(mark);
+                detailMarks.push(mark);
+                last = e;
+            });
+            if (last < detailText.length) frag.appendChild(document.createTextNode(detailText.slice(last)));
+            box.appendChild(frag);
+
+            detailMatchIdx = 0;
+            highlightCurrentMatch(scrollToCurrent);
+        }
+
+        function highlightCurrentMatch(scroll) {
+            detailMarks.forEach((m, i) => m.classList.toggle('current', i === detailMatchIdx));
+            updateDetailCount();
+            if (scroll && detailMarks[detailMatchIdx]) scrollMarkIntoView(detailMarks[detailMatchIdx]);
+        }
+
+        // Fait défiler la vue détail pour placer l'occurrence au milieu de la partie visible
+        function scrollMarkIntoView(mark) {
+            const view = document.getElementById('detail-view');
+            const top = view.querySelector('.detail-top');
+            const headerH = top ? top.offsetHeight : 0;
+            const visibleH = view.clientHeight - headerH;
+            const offset = mark.getBoundingClientRect().top - view.getBoundingClientRect().top;
+            const target = view.scrollTop + offset - headerH - visibleH / 2;
+            view.scrollTo({ top: Math.max(0, target), behavior: 'smooth' });
+        }
+
+        function updateDetailCount() {
+            const countEl = document.getElementById('detail-search-count');
+            const query = document.getElementById('detail-search').value.trim();
+            const n = detailMarks.length;
+            countEl.textContent = query ? (n ? `${detailMatchIdx + 1}/${n}` : '0/0') : '';
+            countEl.classList.toggle('none', !!query && n === 0);
+            document.getElementById('ds-prev').disabled = n < 2;
+            document.getElementById('ds-next').disabled = n < 2;
+        }
+
+        function gotoDetailMatch(dir) {
+            const n = detailMarks.length;
+            if (n === 0) return;
+            detailMatchIdx = (detailMatchIdx + dir + n) % n;
+            highlightCurrentMatch(true);
+        }
+
+        function openDetailSearch(text, focus) {
+            document.getElementById('detail-search-row').classList.add('visible');
+            if (text !== undefined) document.getElementById('detail-search').value = text;
+            renderDetailContent(true);
+            if (focus) {
+                const input = document.getElementById('detail-search');
+                input.focus();
+                input.select();
+            }
+        }
+
+        function closeDetailSearch() {
+            document.getElementById('detail-search-row').classList.remove('visible');
+            document.getElementById('detail-search').value = '';
+            renderDetailContent(false);
+        }
+
+        function toggleDetailSearch() {
+            if (isDetailSearchOpen()) closeDetailSearch();
+            else openDetailSearch(undefined, true);
+        }
+
         // --- INIT & STORAGE ---
         function init() {
             const storedNotes = localStorage.getItem(STORAGE_NOTES);
@@ -436,11 +666,18 @@
             renderList();
         }
 
+        // Renvoie true si l'enregistrement a réussi, false sinon (stockage plein, navigation privée...)
         function saveAll() {
-            localStorage.setItem(STORAGE_NOTES, JSON.stringify(notes));
-            localStorage.setItem(STORAGE_CATS, JSON.stringify(categories));
+            try {
+                localStorage.setItem(STORAGE_NOTES, JSON.stringify(notes));
+                localStorage.setItem(STORAGE_CATS, JSON.stringify(categories));
+            } catch (e) {
+                alert("⚠️ ÉCHEC DE L'ENREGISTREMENT (stockage plein ou indisponible).\n\nLa modification n'a pas été enregistrée. Faites une sauvegarde 💾 de vos notes.");
+                return false;
+            }
             updateCatSelects();
             renderList();
+            return true;
         }
 
         function updateCatSelects() {
@@ -465,17 +702,17 @@
             const listContainer = document.getElementById('notes-list');
             const filterCat = document.getElementById('cat-filter').value;
             const rawSearchText = document.getElementById('search-bar').value;
-            const searchText = rawSearchText.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-            
+            const searchText = normalizeForSearch(rawSearchText).trim();
+
             listContainer.innerHTML = '';
             let finalList = [];
 
             if (searchText !== "") {
                 finalList = notes.filter(note => {
-                    const titleNorm = (note.title || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                    const titleNorm = normalizeForSearch(note.title);
                     if (titleNorm.includes(searchText)) return true;
                     if (!note.isSecure) {
-                        const infoNorm = (note.info || "").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+                        const infoNorm = normalizeForSearch(note.info);
                         return infoNorm.includes(searchText);
                     }
                     return false;
@@ -547,6 +784,7 @@
             if (note.isSecure) {
                 pendingNoteId = note.id;
                 decryptedContentCache = null;
+                currentPassword = null;
                 document.getElementById('modal-pass-input').value = '';
                 document.getElementById('modal-error').style.display = 'none';
                 document.getElementById('password-modal').style.display = 'flex';
@@ -567,6 +805,7 @@
             if (!note || !pass) return;
             try {
                 decryptedContentCache = await decryptContent(note.info, pass);
+                currentPassword = pass;
                 openDetail(pendingNoteId);
                 closeModal('password-modal');
             } catch (e) {
@@ -574,7 +813,8 @@
             }
         }
 
-        function openDetail(id) {
+        // refresh = true : on ré-affiche la note déjà ouverte (après enregistrement) sans toucher à la recherche
+        function openDetail(id, refresh) {
             currentId = id;
             const note = notes.find(n => n.id === id);
             if (!note) return;
@@ -582,25 +822,42 @@
             document.getElementById('d-title').textContent = note.title;
             document.getElementById('d-fav-star').style.display = note.isFav ? 'block' : 'none';
             document.getElementById('d-secure-badge').className = `secure-badge ${note.isSecure ? 'visible' : ''}`;
-            
+
             const btnChange = document.getElementById('btn-change-pass');
-            
+
             if (note.isSecure) {
                 if (decryptedContentCache !== null) {
-                    document.getElementById('d-info').textContent = decryptedContentCache;
+                    detailText = decryptedContentCache;
                     btnChange.classList.add('visible');
                 } else {
-                    document.getElementById('d-info').textContent = "Contenu chiffré.";
+                    detailText = null;
+                    detailPlaceholder = "Contenu chiffré.";
                     btnChange.classList.remove('visible');
                 }
             } else {
-                document.getElementById('d-info').textContent = note.info || "Aucun contenu.";
+                detailText = note.info || null;
+                detailPlaceholder = "Aucun contenu.";
                 btnChange.classList.remove('visible');
             }
 
             const view = document.getElementById('detail-view');
             view.style.display = 'flex';
             view.classList.add('slide-in');
+
+            if (refresh) {
+                renderDetailContent(false);
+            } else {
+                view.scrollTop = 0;
+                // Si une recherche est en cours dans la liste, on la reprend dans la note ouverte
+                const listQuery = document.getElementById('search-bar').value.trim();
+                if (listQuery) {
+                    openDetailSearch(listQuery, false);
+                } else {
+                    document.getElementById('detail-search-row').classList.remove('visible');
+                    document.getElementById('detail-search').value = '';
+                    renderDetailContent(false);
+                }
+            }
         }
 
         function openChangePassModal() {
@@ -644,16 +901,50 @@
             try {
                 const currentContent = await decryptContent(note.info, oldPass);
                 const newEncryptedContent = await encryptContent(currentContent, newPass);
+                const oldInfo = note.info;
                 note.info = newEncryptedContent;
-                saveAll();
+                if (!saveAll()) {
+                    note.info = oldInfo; // on garde l'ancien mot de passe
+                    errorDiv.textContent = "Échec de l'enregistrement : mot de passe NON changé.";
+                    errorDiv.style.display = 'block';
+                    return;
+                }
                 decryptedContentCache = currentContent;
+                currentPassword = newPass;
                 closeModal('change-pass-modal');
                 alert("Mot de passe changé !");
-                openDetail(currentId); 
+                openDetail(currentId, true);
             } catch (e) {
                 errorDiv.textContent = "Ancien mot de passe incorrect.";
                 errorDiv.style.display = 'block';
             }
+        }
+
+        // Sélectionne la catégorie de la note, ou "Aucune catégorie" si elle n'existe plus
+        function setFormCategory(catId) {
+            const select = document.getElementById('f-cat');
+            if (categories.find(c => c.id == catId)) {
+                select.value = catId;
+            } else {
+                const defaultCat = categories.find(c => c.name === DEFAULT_CAT_NAME);
+                select.value = defaultCat ? defaultCat.id : categories[0].id;
+            }
+        }
+
+        function clearPasswordFields() {
+            ['f-secure-pass', 'f-secure-pass2'].forEach(id => {
+                const input = document.getElementById(id);
+                input.value = '';
+                input.type = 'password';
+            });
+        }
+
+        function showForm(titleText) {
+            document.getElementById('form-title-text').textContent = titleText;
+            const formView = document.getElementById('form-view');
+            formView.style.display = 'flex';
+            formView.scrollTop = 0;
+            formView.classList.add('slide-in');
         }
 
         function startEditProcess() {
@@ -661,50 +952,41 @@
             const note = notes.find(n => n.id === currentId);
             if (!note) return;
 
-            document.getElementById('f-id').value = note.id;
-            document.getElementById('f-title').value = note.title;
-            document.getElementById('f-cat').value = note.categoryId;
-            document.getElementById('f-fav').checked = note.isFav || false;
-            document.getElementById('f-secure').checked = note.isSecure || false;
-            
-            if (note.isSecure) {
-                document.getElementById('f-info').value = ""; 
-                document.getElementById('f-secure-pass').value = "";
-                if (decryptedContentCache !== null) {
-                     if(confirm("Pré-remplir avec le contenu déchiffré ?")) {
-                         document.getElementById('f-info').value = decryptedContentCache;
-                     }
-                } else {
-                    alert("Note sécurisée. Contenu non chargé.");
-                }
-            } else {
-                document.getElementById('f-info').value = note.info || '';
-                document.getElementById('f-secure-pass').value = "";
+            // Sécurité : on ne modifie jamais une note sécurisée dont le contenu n'est pas déchiffré,
+            // sinon l'enregistrement écraserait le contenu d'origine.
+            if (note.isSecure && (decryptedContentCache === null || !currentPassword)) {
+                alert("Note verrouillée.\n\nRevenez à la liste et rouvrez-la avec son mot de passe pour la modifier.");
+                return;
             }
 
+            document.getElementById('f-id').value = note.id;
+            document.getElementById('f-title').value = note.title;
+            setFormCategory(note.categoryId);
+            document.getElementById('f-fav').checked = note.isFav || false;
+            document.getElementById('f-secure').checked = note.isSecure || false;
+            // Contenu toujours pré-rempli (déchiffré pour une note sécurisée)
+            document.getElementById('f-info').value = note.isSecure ? decryptedContentCache : (note.info || '');
+            keepPasswordMode = !!note.isSecure;
+            clearPasswordFields();
+
             toggleSecureInput();
-            document.getElementById('form-title-text').textContent = "Modifier";
-            const formView = document.getElementById('form-view');
-            formView.style.display = 'flex';
-            formView.classList.add('slide-in');
+            showForm("Modifier");
         }
 
         function openForm() {
             currentId = null;
             decryptedContentCache = null;
-            const defaultCat = categories.find(c => c.name === DEFAULT_CAT_NAME);
+            currentPassword = null;
+            keepPasswordMode = false;
             document.getElementById('f-id').value = '';
             document.getElementById('f-title').value = '';
-            document.getElementById('f-cat').value = defaultCat ? defaultCat.id : categories[0].id;
+            setFormCategory(null);
             document.getElementById('f-fav').checked = false;
             document.getElementById('f-secure').checked = false;
             document.getElementById('f-info').value = '';
-            document.getElementById('f-secure-pass').value = '';
+            clearPasswordFields();
             toggleSecureInput();
-            document.getElementById('form-title-text').textContent = "Nouvelle Note";
-            const formView = document.getElementById('form-view');
-            formView.style.display = 'flex';
-            formView.classList.add('slide-in');
+            showForm("Nouvelle Note");
         }
 
         function toggleSecureInput() {
@@ -712,50 +994,91 @@
             const container = document.getElementById('secure-password-container');
             if (isSecure) container.classList.add('visible');
             else container.classList.remove('visible');
+            document.getElementById('secure-new-pass-block').style.display = keepPasswordMode ? 'none' : 'block';
+            document.getElementById('secure-keep-pass-block').style.display = keepPasswordMode ? 'block' : 'none';
         }
 
         async function saveNote() {
+            if (isSaving) return;
             const idVal = document.getElementById('f-id').value;
             const title = document.getElementById('f-title').value.trim();
             if (!title) { alert("Titre obligatoire."); return; }
 
             const isSecure = document.getElementById('f-secure').checked;
-            const securePass = document.getElementById('f-secure-pass').value;
-            let finalContent = document.getElementById('f-info').value.trim();
+            const plainContent = document.getElementById('f-info').value.trim();
+            let finalContent = plainContent;
+            let usedPassword = null;
 
             if (isSecure) {
-                if (!securePass) { alert("Mot de passe requis."); return; }
-                if (!finalContent) { alert("Contenu vide."); return; }
-                try { finalContent = await encryptContent(finalContent, securePass); } 
-                catch (e) { alert("Erreur chiffrement."); return; }
+                if (!plainContent) { alert("Contenu vide."); return; }
+                if (keepPasswordMode && currentPassword) {
+                    usedPassword = currentPassword; // même mot de passe qu'avant
+                } else {
+                    const p1 = document.getElementById('f-secure-pass').value;
+                    const p2 = document.getElementById('f-secure-pass2').value;
+                    if (!p1) { alert("Mot de passe requis."); return; }
+                    if (p1.length < 4) { alert("Mot de passe trop court (4 caractères minimum)."); return; }
+                    if (p1 !== p2) { alert("Les deux mots de passe ne correspondent pas."); return; }
+                    usedPassword = p1;
+                }
             }
 
-            const newData = {
-                title: title,
-                categoryId: parseInt(document.getElementById('f-cat').value),
-                isFav: document.getElementById('f-fav').checked,
-                isSecure: isSecure,
-                info: finalContent
-            };
+            isSaving = true;
+            try {
+                if (isSecure) {
+                    try { finalContent = await encryptContent(plainContent, usedPassword); }
+                    catch (e) { alert("Erreur chiffrement."); return; }
+                }
 
-            if (idVal) {
-                const idNum = parseInt(idVal);
-                const index = notes.findIndex(n => n.id === idNum);
-                if (index !== -1) notes[index] = { id: idNum, ...newData };
-            } else {
-                notes.push({ id: Date.now(), ...newData });
+                const newData = {
+                    title: title,
+                    categoryId: parseInt(document.getElementById('f-cat').value),
+                    isFav: document.getElementById('f-fav').checked,
+                    isSecure: isSecure,
+                    info: finalContent
+                };
+
+                const backup = notes.slice();
+                let savedId;
+                if (idVal) {
+                    savedId = parseInt(idVal);
+                    const index = notes.findIndex(n => n.id === savedId);
+                    if (index === -1) { alert("Note introuvable."); return; }
+                    notes[index] = { id: savedId, ...newData };
+                } else {
+                    savedId = Date.now();
+                    notes.push({ id: savedId, ...newData });
+                }
+
+                if (!saveAll()) {
+                    notes = backup;   // rien n'a été perdu : on reste dans le formulaire
+                    renderList();
+                    return;
+                }
+
+                closeView('form-view');
+
+                if (idVal && currentId === savedId) {
+                    // On revient sur la note modifiée : on l'affiche À JOUR (et toujours déverrouillée)
+                    decryptedContentCache = isSecure ? plainContent : null;
+                    currentPassword = isSecure ? usedPassword : null;
+                    openDetail(savedId, true);
+                } else {
+                    decryptedContentCache = null;
+                    currentPassword = null;
+                }
+            } finally {
+                isSaving = false;
             }
-            decryptedContentCache = null;
-            saveAll();
-            closeView('form-view');
         }
 
         function deleteCurrentNote() {
             if (!currentId) return;
             if (confirm("Supprimer ?")) {
+                const backup = notes;
                 notes = notes.filter(n => n.id !== currentId);
+                if (!saveAll()) { notes = backup; renderList(); return; }
                 decryptedContentCache = null;
-                saveAll();
                 closeView('detail-view');
             }
         }
@@ -774,13 +1097,31 @@
                 const isDefault = cat.name === DEFAULT_CAT_NAME;
                 const item = document.createElement('div');
                 item.className = 'cat-list-item';
-                let actionsHtml = '';
+                // Nom inséré en texte brut (un nom contenant < ou & s'affiche correctement)
+                const nameDiv = document.createElement('div');
+                nameDiv.className = 'cat-name';
+                nameDiv.textContent = cat.name;
+                item.appendChild(nameDiv);
                 if (!isDefault) {
-                    actionsHtml = `<div class="cat-actions"><button class="btn-edit-cat" onclick="editCategory(${cat.id})">Modif.</button><button class="btn-del-cat" onclick="deleteCategory(${cat.id})">Suppr.</button></div>`;
+                    const actions = document.createElement('div');
+                    actions.className = 'cat-actions';
+                    const btnEdit = document.createElement('button');
+                    btnEdit.className = 'btn-edit-cat';
+                    btnEdit.textContent = 'Modif.';
+                    btnEdit.onclick = () => editCategory(cat.id);
+                    const btnDel = document.createElement('button');
+                    btnDel.className = 'btn-del-cat';
+                    btnDel.textContent = 'Suppr.';
+                    btnDel.onclick = () => deleteCategory(cat.id);
+                    actions.appendChild(btnEdit);
+                    actions.appendChild(btnDel);
+                    item.appendChild(actions);
                 } else {
-                    actionsHtml = `<span style="font-size:11px; color:#8E8E93; font-style:italic;">Système</span>`;
+                    const sys = document.createElement('span');
+                    sys.style.cssText = 'font-size:11px; color:#8E8E93; font-style:italic;';
+                    sys.textContent = 'Système';
+                    item.appendChild(sys);
                 }
-                item.innerHTML = `<div class="cat-name">${cat.name}</div>${actionsHtml}`;
                 container.appendChild(item);
             });
         }
@@ -818,14 +1159,14 @@
 
         // --- EXPORT / IMPORT ---
         function exportData() {
-            const data = { app: "MesNotesSecure", version: 2, notes: notes, categories: categories };
+            const data = { app: APP_ID, version: 2, notes: notes, categories: categories };
             const dataStr = JSON.stringify(data, null, 2);
             const blob = new Blob([dataStr], { type: "application/json" });
             const url = URL.createObjectURL(blob);
             const a = document.createElement('a');
             a.href = url;
             const now = new Date();
-            a.download = `mes_notes_secure_${now.toISOString().slice(0,10)}.json`;
+            a.download = `${BACKUP_PREFIX}${now.toISOString().slice(0,10)}.json`;
             document.body.appendChild(a);
             a.click();
             document.body.removeChild(a);
@@ -835,6 +1176,17 @@
 
         function triggerImport() { document.getElementById('file-input').click(); }
 
+        // De quelle appli vient la sauvegarde ? 'MesNotesSecure' (Notes), 'NotesTel' (Notes Tél) ou null.
+        // Les anciennes sauvegardes des deux applis portaient toutes "MesNotesSecure" :
+        // pour celles-là on se fie au nom du fichier (notestel_... = Notes Tél).
+        function detectBackupApp(data, fileName) {
+            if (data.app === 'NotesTel') return 'NotesTel';
+            if (data.app === 'MesNotesSecure') {
+                return /^notestel/i.test(fileName || '') ? 'NotesTel' : 'MesNotesSecure';
+            }
+            return null;
+        }
+
         function importData(input) {
             const file = input.files[0];
             if (!file) return;
@@ -842,18 +1194,42 @@
             reader.onload = function(e) {
                 try {
                     const data = JSON.parse(e.target.result);
-                    if (data.app === "MesNotesSecure" && data.version === 2 && Array.isArray(data.notes) && Array.isArray(data.categories)) {
-                        categories = data.categories;
-                        notes = data.notes;
+                    const source = detectBackupApp(data, file.name);
+                    if (source && source !== APP_ID) {
+                        alert(`Cette sauvegarde vient de l'appli « ${OTHER_APP_NAME} ».\n\nElle ne peut pas être restaurée ici : les deux applis sont séparées.`);
+                        return;
+                    }
+                    if (source === APP_ID && data.version === 2 && Array.isArray(data.notes) && Array.isArray(data.categories)) {
+                        // On ne garde que des notes et catégories bien formées (évite un plantage de l'affichage)
+                        const newNotes = data.notes
+                            .filter(n => n && typeof n === 'object' && n.id != null)
+                            .map(n => ({ ...n, title: (typeof n.title === 'string' && n.title) ? n.title : '(sans titre)' }));
+                        const newCats = data.categories.filter(c => c && c.id != null && typeof c.name === 'string');
+
+                        const msg = `Restaurer cette sauvegarde ?\n\n` +
+                            `Vos ${notes.length} note(s) actuelle(s) seront REMPLACÉES par les ${newNotes.length} note(s) du fichier.\n\n` +
+                            `Conseil : faites d'abord une sauvegarde 💾 si vous n'êtes pas sûr.`;
+                        if (!confirm(msg)) return;
+
+                        const oldNotes = notes, oldCats = categories;
+                        categories = newCats;
+                        notes = newNotes;
                         if (!categories.find(c => c.name === DEFAULT_CAT_NAME)) categories.unshift({ id: Date.now(), name: DEFAULT_CAT_NAME });
-                        saveAll();
+                        if (!saveAll()) {
+                            notes = oldNotes; categories = oldCats;
+                            updateCatSelects(); renderList();
+                            return;
+                        }
                         alert("Restauration réussie !");
                         closeView('detail-view'); closeView('form-view'); closeView('cat-manager-view');
                     } else {
                         alert("Format invalide ou version incompatible.");
                     }
-                } catch (err) { alert("Erreur de lecture du fichier."); }
-                input.value = '';
+                } catch (err) {
+                    alert("Erreur de lecture du fichier.");
+                } finally {
+                    input.value = '';
+                }
             };
             reader.readAsText(file);
         }
@@ -865,12 +1241,33 @@
             if (viewId === 'detail-view') {
                 currentId = null;
                 decryptedContentCache = null;
+                currentPassword = null;   // le mot de passe ne reste pas en mémoire après fermeture
+                detailText = null;
+                document.getElementById('detail-search-row').classList.remove('visible');
+                document.getElementById('detail-search').value = '';
+                document.getElementById('d-info').textContent = '';
+            }
+            if (viewId === 'form-view') {
+                clearPasswordFields();
+                keepPasswordMode = false;
             }
         }
 
         // Écouteurs d'événements globaux
-        document.getElementById('search-bar').addEventListener('input', () => renderList());
-        
+        const searchBar = document.getElementById('search-bar');
+        searchBar.addEventListener('input', () => { updateSearchClear(); renderList(); });
+        searchBar.addEventListener('keydown', function (e) {
+            if (e.key === 'Escape') clearSearch();
+        });
+
+        // Recherche dans la note ouverte : Entrée = suivant, Maj+Entrée = précédent, Échap = fermer
+        const detailSearch = document.getElementById('detail-search');
+        detailSearch.addEventListener('input', () => renderDetailContent(true));
+        detailSearch.addEventListener('keydown', function (e) {
+            if (e.key === 'Enter') { e.preventDefault(); gotoDetailMatch(e.shiftKey ? -1 : 1); }
+            else if (e.key === 'Escape') closeDetailSearch();
+        });
+
         // Gestion de la touche Entrée pour les modales
         document.getElementById('modal-pass-input').addEventListener('keypress', function (e) {
             if (e.key === 'Enter') submitPassword();
@@ -886,8 +1283,14 @@
             if (e.key === 'Enter') submitChangePassword();
         });
 
+        // Demande au navigateur de ne pas effacer les notes quand il manque de place (sans effet si non supporté)
+        if (navigator.storage && navigator.storage.persist) {
+            navigator.storage.persist().catch(() => {});
+        }
+
         // Initialisation au chargement de la page
         init();
+        updateSearchClear();
     </script>
 </body>
 </html>
